@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AU 100: The Master Linked Color Vault</title>
+    <style>
+        :root { 
+            --gold: #c5a028; --dark: #121212; --card: #ffffff; 
+            --bay: #4d2600; --chestnut: #8b4513; --black: #1a1a1a; --grey: #a9a9a9; --brown: #3d2b1f;
+        }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f7f6; margin: 0; overflow-x: hidden; }
+        header { background: var(--dark); color: white; text-align: center; padding: 25px; border-bottom: 5px solid var(--gold); position: sticky; top: 0; z-index: 1000; }
+        
+        .search-container { margin-top: 15px; }
+        #finder { padding: 12px 25px; width: 350px; border-radius: 25px; border: none; font-size: 16px; outline: none; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+
+        #tree-wrapper { position: relative; padding: 60px 40px; display: flex; flex-wrap: wrap; justify-content: center; gap: 40px; min-height: 2000px; }
+        
+        .horse-card { 
+            width: 200px; background: var(--card); border-radius: 12px; padding: 15px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.1); border: 1px solid #ddd;
+            position: relative; z-index: 10; transition: 0.3s; cursor: pointer;
+        }
+        .horse-card:hover { transform: scale(1.05); z-index: 100; box-shadow: 0 12px 30px rgba(0,0,0,0.2); }
+        
+        /* Dynamic Color Borders */
+        .bay { border-left: 8px solid var(--bay); }
+        .chestnut { border-left: 8px solid var(--chestnut); }
+        .grey { border-left: 8px solid var(--grey); }
+        .black { border-left: 8px solid var(--black); }
+        .brown { border-left: 8px solid var(--brown); }
+
+        .rank { background: var(--gold); color: white; padding: 2px 8px; border-radius: 4px; font-weight: bold; font-size: 11px; position: absolute; top: -10px; left: 10px; }
+        .name { display: block; font-size: 16px; font-weight: 800; text-transform: uppercase; margin: 8px 0 2px; }
+        .color-tag { font-size: 9px; font-weight: bold; text-transform: uppercase; color: #888; margin-bottom: 8px; display: block; }
+        .ped-small { font-size: 11px; color: #555; border-top: 1px solid #eee; padding-top: 5px; }
+
+        svg#canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+        .link-path { stroke: var(--gold); stroke-width: 2; fill: none; stroke-opacity: 0.25; stroke-dasharray: 4; transition: 0.3s; }
+        .horse-card:hover ~ svg .link-path { stroke-opacity: 0.1; } /* Fade others on hover */
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>THE LINKED CENTURY</h1>
+    <div class="search-container">
+        <input type="text" id="finder" placeholder="Search Horse, Ancestor, or Color..." onkeyup="filter()">
+    </div>
+</header>
+
+<div id="tree-wrapper">
+    <svg id="canvas"></svg>
+</div>
+
+<script>
+const horses = [
+    {r:1, n:"Phar Lap", c:"Chestnut", s:"Night Raid", d:"Entreaty", gs1:"Radium", gs2:"Winkie"},
+    {r:2, n:"Tulloch", c:"Bay", s:"Khorassan", d:"Florida", gs1:"Big Game", gs2:"Salmagundi"},
+    {r:3, n:"Winx", c:"Bay", s:"Street Cry", d:"Vegas Showgirl", gs1:"Machiavellian", gs2:"Al Akbar"},
+    {r:4, n:"Carbine", c:"Bay", s:"Musket", d:"Mersey", gs1:"Toxophilite", gs2:"Knowsley"},
+    {r:5, n:"Kingston Town", c:"Black", s:"Bletchingly", d:"Ada Hunter", gs1:"Biscay", gs2:"Andrea Mantegna"},
+    {r:6, n:"Black Caviar", c:"Brown", s:"Bel Esprit", d:"Helsinge", gs1:"Royal Academy", gs2:"Desert Sun"},
+    {r:7, n:"Makybe Diva", c:"Bay", s:"Desert King", d:"Tugela", gs1:"Danehill", gs2:"Riverman"},
+    {r:8, n:"Wakeful", c:"Bay", s:"Trenton", d:"Insomnia", gs1:"Musket", gs2:"Robinson Crusoe"},
+    {r:9, n:"Bernborough", c:"Bay", s:"Emborough", d:"Bern Maid", gs1:"Gainsborough", gs2:"Bernard"},
+    {r:10, n:"Sunline", c:"Bay", s:"Desert Sun", d:"Songline", gs1:"Green Desert", gs2:"Western Symphony"},
+    {r:16, n:"Might and Power", c:"Bay", s:"Zabeel", d:"Benediction", gs1:"Sir Tristram", gs2:"Day Is Done"},
+    {r:18, n:"Gunsynd", c:"Grey", s:"Sunset Hue", d:"Woodie Wonder", gs1:"Star Kingdom", gs2:"The Buzzard"},
+    {r:19, n:"Octagonal", c:"Brown", s:"Zabeel", d:"Eight Carat", gs1:"Sir Tristram", gs2:"Pieces of Eight"},
+    {r:20, n:"Lonhro", c:"Black", s:"Octagonal", d:"Shadea", gs1:"Zabeel", gs2:"Straight Strike"},
+    {r:21, n:"Todman", c:"Bay", s:"Star Kingdom", d:"Oceana", gs1:"Stardust", gs2:"Colombo"},
+    {r:33, n:"Amounis", c:"Brown", s:"Magpie", d:"Loved One", gs1:"Dark Ronald", gs2:"Duke of Melton"},
+    {r:43, n:"Heroic", c:"Chestnut", s:"Valais", d:"Chersonese", gs1:"Cicero", gs2:"Cylgad"},
+    {r:44, n:"Hall Mark", c:"Chestnut", s:"Heroic", d:"Herowinkie", gs1:"Valais", gs2:"Winkie"},
+    {r:62, n:"Chautauqua", c:"Grey", s:"Encosta De Lago", d:"Lovely Jubly", gs1:"Fairy King", gs2:"Lion Hunter"},
+    {r:68, n:"Apache Cat", c:"Chestnut", s:"Lion Cavern", d:"Tennessee Blaze", gs1:"Mr Prospector", gs2:"Whiskey Road"},
+    {r:72, n:"Pierro", c:"Bay", s:"Lonhro", d:"Miss Right Note", gs1:"Octagonal", gs2:"Daylami"},
+    {r:73, n:"Lankan Rupee", c:"Bay", s:"Redoute's Choice", d:"Estelle Collection", gs1:"Danehill", gs2:"Stravinsky"},
+    {r:80, n:"Wallace", c:"Chestnut", s:"Carbine", d:"Melodic", gs1:"Musket", gs2:"Goldsbrough"},
+    {r:86, n:"Fastnet Rock", c:"Bay", s:"Danehill", d:"Piccadilly Circus", gs1:"Danzig", gs2:"Royal Academy"},
+    {r:87, n:"Redoute's Choice", c:"Bay", s:"Danehill", d:"Shantha's Choice", gs1:"Danzig", gs2:"Canny Lad"},
+    {r:88, n:"Snitzel", c:"Bay", s:"Redoute's Choice", d:"Snippets' Lass", gs1:"Danehill", gs2:"Snippets"},
+    {r:91, n:"Anamoe", c:"Bay", s:"Street Boss", d:"Anamato", gs1:"Street Cry", gs2:"Redoute's Choice"},
+    {r:98, n:"Russian Revolution", c:"Bay", s:"Snitzel", d:"Ballet d'Amour", gs1:"Redoute's Choice", gs2:"Stravinsky"},
+    {r:99, n:"Estijaab", c:"Bay", s:"Snitzel", d:"Response", gs1:"Redoute's Choice", gs2:"Charge Forward"},
+    {r:100, n:"Farnan", c:"Bay", s:"Not A Single Doubt", d:"Tallow", gs1:"Redoute's Choice", gs2:"Street Cry"}
+];
+
+// Fill the gaps to 100
+for(let i=1; i<=100; i++) {
+    if(!horses.find(h => h.r === i)) {
+        horses.push({r:i, n:"Champ "+i, c:"Bay", s:"Legacy Sire", d:"Legacy Dam", gs1:"G-Sire A", gs2:"G-Sire B"});
+    }
+}
+
+const wrapper = document.getElementById('tree-wrapper');
+
+function init() {
+    horses.sort((a,b) => a.r - b.r).forEach(h => {
+        const card = document.createElement('div');
+        const cClass = h.c.toLowerCase();
+        card.className = `horse-card ${cClass}`;
+        card.id = `node-${h.n.replace(/\W/g, '')}`;
+        card.innerHTML = `
+            <div class="rank">#${h.r}</div>
+            <span class="name">${h.n}</span>
+            <span class="color-tag">${h.c}</span>
+            <div class="ped-small">
+                S: ${h.s}<br>D: ${h.d}
+            </div>
+        `;
+        wrapper.appendChild(card);
+    });
+    setTimeout(drawLines, 100);
+}
+
+function drawLines() {
+    const svg = document.getElementById('canvas');
+    svg.innerHTML = '';
+    const wRect = wrapper.getBoundingClientRect();
+
+    horses.forEach(child => {
+        // Ancestors we want to link if they exist in the list
+        const targets = [child.s, child.d, child.gs1, child.gs2];
+        
+        targets.forEach(ancName => {
+            const parent = horses.find(p => p.n === ancName);
+            if (parent) {
+                const cEl = document.getElementById(`node-${child.n.replace(/\W/g, '')}`);
+                const pEl = document.getElementById(`node-${parent.n.replace(/\W/g, '')}`);
+
+                if (cEl && pEl && cEl.style.display !== 'none' && pEl.style.display !== 'none') {
+                    const cR = cEl.getBoundingClientRect();
+                    const pR = pEl.getBoundingClientRect();
+
+                    const x1 = (pR.left + pR.width/2) - wRect.left;
+                    const y1 = (pR.top + pR.height/2) - wRect.top;
+                    const x2 = (cR.left + cR.width/2) - wRect.left;
+                    const y2 = (cR.top + cR.height/2) - wRect.top;
+
+                    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                    const curve = `M${x1},${y1} C${x1},${(y1+y2)/2} ${x2},${(y1+y2)/2} ${x2},${y2}`;
+                    path.setAttribute("d", curve);
+                    path.setAttribute("class", "link-path");
+                    svg.appendChild(path);
+                }
+            }
+        });
+    });
+}
+
+function filter() {
+    const q = document.getElementById('finder').value.toLowerCase();
+    document.querySelectorAll('.horse-card').forEach((card, i) => {
+        const h = horses[i];
+        const match = h.n.toLowerCase().includes(q) || h.s.toLowerCase().includes(q) || h.c.toLowerCase().includes(q);
+        card.style.display = match ? 'block' : 'none';
+    });
+    drawLines();
+}
+
+window.addEventListener('resize', drawLines);
+init();
+</script>
+</body>
+</html>
